@@ -1,0 +1,540 @@
+import React, { useState, useEffect } from 'react';
+import { Calendar, MapPin, Clock, ChevronRight, User, Mail, Phone, ShoppingBag, CheckCircle, Menu, X, Instagram, Facebook, Twitter, Award, Info, Sparkles, Zap, Activity, CreditCard, Heart, Home, Map } from 'lucide-react';
+
+const App = () => {
+  const [currentPage, setCurrentPage] = useState('home'); // 'home', 'register', 'success', 'ai-coach'
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  
+  // Data Event
+  const eventDetails = {
+    name: "KalceRia Run 2026",
+    date: "19 Juli 2026",
+    time: "06:00 WIB - Selesai",
+    location: "Stadion Gajah Mada, Mojosari",
+    categories: [
+      { id: '5k', name: '5K Fun Run', price: 150000, color: 'bg-green-500', desc: 'Cocok untuk pemula dan keluarga.' },
+      { id: '10k', name: '10K Race', price: 200000, color: 'bg-blue-600', desc: 'Tantangan menengah untuk pelari rutin.' },
+    ]
+  };
+
+  // State untuk Form Pendaftaran Lengkap
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    jenisIdentitas: 'KTP',
+    nomorIdentitas: '',
+    tanggalLahir: '',
+    tempatLahir: '',
+    alamat: '',
+    domisili: '',
+    gender: '',
+    golonganDarah: '',
+    namaKontakDarurat: '',
+    hubunganKontakDarurat: '',
+    nomorKontakDarurat: '',
+    namaBIB: '',
+    riwayatPenyakit: '',
+    category: '10k',
+    tshirtSize: 'M',
+    agreeTerms: false
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // State untuk AI Coach
+  const [coachData, setCoachData] = useState({
+    level: 'Pemula',
+    targetDistance: '5k',
+    weeks: '4'
+  });
+  const [generatedPlan, setGeneratedPlan] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.agreeTerms) return;
+    
+    setIsSubmitting(true);
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setCurrentPage('success');
+      window.scrollTo(0, 0);
+    }, 1500);
+  };
+
+  const generateTrainingPlan = async () => {
+    setIsGenerating(true);
+    setGeneratedPlan('');
+    setAiError('');
+    const apiKey = ""; 
+
+    const prompt = `Bertindaklah sebagai pelatih lari profesional. Buatkan rencana latihan lari mingguan yang singkat, padat, dan memotivasi untuk persiapan lari jarak ${coachData.targetDistance} selama ${coachData.weeks} minggu. Level pelari: ${coachData.level}. Gunakan Bahasa Indonesia.`;
+
+    try {
+        const fetchWithRetry = async (url, options, retries = 5, delay = 1000) => {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                    await new Promise(res => setTimeout(res, delay * Math.pow(2, i)));
+                }
+            }
+        };
+
+        const data = await fetchWithRetry(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }]
+                })
+            }
+        );
+
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) setGeneratedPlan(text);
+        else throw new Error("Gagal");
+    } catch (error) {
+        setAiError("Gagal menghasilkan rencana latihan.");
+    } finally {
+        setIsGenerating(false);
+    }
+  };
+
+  const formatPrice = (price) => {
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price);
+  };
+
+  const Navbar = () => (
+    <nav className="bg-slate-900 text-white sticky top-0 z-50 shadow-lg border-b border-slate-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between h-16 items-center">
+          <div className="flex items-center cursor-pointer font-bold text-2xl tracking-wider" onClick={() => setCurrentPage('home')}>
+            <span className="text-orange-500 mr-1">KALCERIA</span>RUN
+          </div>
+          <div className="hidden md:flex space-x-8 items-center">
+            <button onClick={() => setCurrentPage('home')} className={`hover:text-orange-400 transition ${currentPage === 'home' ? 'text-orange-400' : ''}`}>Beranda</button>
+            <button onClick={() => setCurrentPage('ai-coach')} className={`flex items-center gap-1 hover:text-orange-400 transition ${currentPage === 'ai-coach' ? 'text-orange-400' : ''}`}>
+                <Sparkles size={16} className="text-yellow-400" /> AI Coach
+            </button>
+            <button onClick={() => setCurrentPage('register')} className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-full font-medium transition shadow-md">Daftar Sekarang</button>
+          </div>
+          <div className="md:hidden flex items-center">
+            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="text-white focus:outline-none">
+              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
+        </div>
+      </div>
+      {isMenuOpen && (
+        <div className="md:hidden bg-slate-800 border-t border-slate-700">
+          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+            <button onClick={() => {setCurrentPage('home'); setIsMenuOpen(false)}} className="block w-full text-left px-3 py-2 hover:bg-slate-700 rounded-md">Beranda</button>
+            <button onClick={() => {setCurrentPage('ai-coach'); setIsMenuOpen(false)}} className="w-full text-left px-3 py-2 hover:bg-slate-700 rounded-md flex items-center gap-2">AI Coach</button>
+            <button onClick={() => {setCurrentPage('register'); setIsMenuOpen(false)}} className="block w-full text-left px-3 py-2 bg-orange-600 text-white rounded-md mt-4">Daftar Sekarang</button>
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+
+  const RegistrationForm = () => {
+    const selectedCategory = eventDetails.categories.find(c => c.id === formData.category);
+
+    return (
+      <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto">
+          <button onClick={() => setCurrentPage('home')} className="mb-8 flex items-center text-slate-600 hover:text-orange-600 transition">
+            ← Kembali ke Beranda
+          </button>
+          
+          <div className="bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col lg:flex-row">
+            {/* Form Side */}
+            <div className="p-8 lg:w-3/4">
+              <h2 className="text-2xl font-bold text-slate-900 mb-6 border-b pb-4">Formulir Pendaftaran KalceRia Run</h2>
+              
+              <form onSubmit={handleSubmit} className="space-y-8">
+                {/* Informasi Pribadi */}
+                <section>
+                    <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider mb-4">I. Informasi Pribadi</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Nama Lengkap (Sesuai KTP)</label>
+                            <input type="text" name="fullName" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.fullName} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Email Aktif</label>
+                            <input type="email" name="email" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.email} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Nomor WhatsApp</label>
+                            <input type="tel" name="phone" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.phone} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Gender</label>
+                            <select name="gender" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 bg-white" value={formData.gender} onChange={handleInputChange}>
+                                <option value="">Pilih Gender</option>
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                {/* Identitas & Kelahiran */}
+                <section>
+                    <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider mb-4">II. Identitas & Kelahiran</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Jenis Identitas</label>
+                            <select name="jenisIdentitas" className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 bg-white" value={formData.jenisIdentitas} onChange={handleInputChange}>
+                                <option value="KTP">KTP</option>
+                                <option value="SIM">SIM</option>
+                                <option value="Paspor">Paspor/Kartu Pelajar</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Nomor Identitas</label>
+                            <input type="text" name="nomorIdentitas" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.nomorIdentitas} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Tempat Lahir</label>
+                            <input type="text" name="tempatLahir" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.tempatLahir} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Tanggal Lahir</label>
+                            <input type="date" name="tanggalLahir" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.tanggalLahir} onChange={handleInputChange} />
+                        </div>
+                    </div>
+                </section>
+
+                {/* Alamat */}
+                <section>
+                    <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider mb-4">III. Alamat & Domisili</h3>
+                    <div className="grid grid-cols-1 gap-6">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Alamat Lengkap (Sesuai ID)</label>
+                            <textarea name="alamat" rows="2" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.alamat} onChange={handleInputChange}></textarea>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Kota Domisili Saat Ini</label>
+                            <input type="text" name="domisili" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.domisili} onChange={handleInputChange} />
+                        </div>
+                    </div>
+                </section>
+
+                {/* Data Medis & Lomba */}
+                <section>
+                    <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider mb-4">IV. Data Medis & Atribut</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Golongan Darah</label>
+                            <select name="golonganDarah" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 bg-white" value={formData.golonganDarah} onChange={handleInputChange}>
+                                <option value="">Pilih</option>
+                                <option value="A">A</option>
+                                <option value="B">B</option>
+                                <option value="AB">AB</option>
+                                <option value="O">O</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Ukuran Jersey (Unisex)</label>
+                            <select name="tshirtSize" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500 bg-white" value={formData.tshirtSize} onChange={handleInputChange}>
+                                <option value="S">S</option>
+                                <option value="M">M</option>
+                                <option value="L">L</option>
+                                <option value="XL">XL</option>
+                                <option value="XXL">XXL</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Nama pada BIB (Maks 10 Karakter)</label>
+                            <input type="text" name="namaBIB" maxLength="10" required placeholder="Contoh: BUDI RUN" className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.namaBIB} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Riwayat Penyakit (Jika ada)</label>
+                            <input type="text" name="riwayatPenyakit" placeholder="Asma, Jantung, dsb (Kosongkan jika tidak ada)" className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.riwayatPenyakit} onChange={handleInputChange} />
+                        </div>
+                    </div>
+                </section>
+
+                {/* Kontak Darurat */}
+                <section>
+                    <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider mb-4">V. Kontak Darurat</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Nama Kontak</label>
+                            <input type="text" name="namaKontakDarurat" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.namaKontakDarurat} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Hubungan</label>
+                            <input type="text" name="hubunganKontakDarurat" placeholder="Istri, Orang Tua, Teman" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.hubunganKontakDarurat} onChange={handleInputChange} />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Nomor HP Kontak</label>
+                            <input type="tel" name="nomorKontakDarurat" required className="w-full p-2.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-orange-500" value={formData.nomorKontakDarurat} onChange={handleInputChange} />
+                        </div>
+                    </div>
+                </section>
+
+                <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-2">Pilih Kategori</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {eventDetails.categories.map((cat) => (
+                            <div key={cat.id} onClick={() => setFormData({...formData, category: cat.id})} className={`cursor-pointer border-2 rounded-xl p-4 transition ${formData.category === cat.id ? 'border-orange-500 bg-orange-50' : 'border-slate-100 hover:border-slate-300'}`}>
+                                <div className="font-bold text-slate-900">{cat.name}</div>
+                                <div className="text-sm text-slate-500">{formatPrice(cat.price)}</div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="flex items-start bg-slate-50 p-4 rounded-lg">
+                    <input id="terms" name="agreeTerms" type="checkbox" required className="h-5 w-5 text-orange-600 border-gray-300 rounded mt-0.5" checked={formData.agreeTerms} onChange={handleInputChange} />
+                    <label htmlFor="terms" className="ml-3 block text-sm text-slate-600 leading-relaxed">
+                        Saya menyatakan data di atas benar. Saya dalam kondisi fisik sehat dan membebaskan panitia dari segala tuntutan atas resiko kesehatan yang terjadi selama event berlangsung.
+                    </label>
+                </div>
+
+                <button type="submit" disabled={isSubmitting || !formData.agreeTerms} className={`w-full py-4 rounded-xl font-bold text-white text-lg shadow-lg transition flex justify-center items-center gap-2 ${isSubmitting || !formData.agreeTerms ? 'bg-slate-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700'}`}>
+                    {isSubmitting ? 'Mendaftarkan...' : 'Konfirmasi & Bayar'}
+                    {!isSubmitting && <ChevronRight size={20} />}
+                </button>
+              </form>
+            </div>
+
+            {/* Sticky Summary */}
+            <div className="bg-slate-900 text-white p-8 lg:w-1/4">
+                <div className="sticky top-24">
+                    <h3 className="text-lg font-bold mb-6 border-b border-slate-700 pb-4">Pesanan Anda</h3>
+                    <div className="space-y-6">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 bg-slate-800 rounded-lg text-orange-400"><Activity size={20}/></div>
+                            <div>
+                                <p className="text-slate-400 text-xs">Kategori</p>
+                                <p className="font-bold">{selectedCategory?.name}</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 bg-slate-800 rounded-lg text-orange-400"><ShoppingBag size={20}/></div>
+                            <div>
+                                <p className="text-slate-400 text-xs">Jersey</p>
+                                <p className="font-bold">Size {formData.tshirtSize}</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 bg-slate-800 rounded-lg text-orange-400"><User size={20}/></div>
+                            <div>
+                                <p className="text-slate-400 text-xs">Nama BIB</p>
+                                <p className="font-bold">{formData.namaBIB || '-'}</p>
+                            </div>
+                        </div>
+                        <div className="pt-6 border-t border-slate-700">
+                            <p className="text-slate-400 text-xs mb-1">Total Bayar</p>
+                            <p className="text-3xl font-extrabold text-orange-500">{formatPrice(selectedCategory?.price || 0)}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const Hero = () => (
+    <div className="relative bg-slate-900 overflow-hidden">
+      <div className="absolute top-0 left-0 w-full h-full opacity-20 z-0">
+        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-orange-500 blur-3xl"></div>
+        <div className="absolute bottom-0 left-0 w-64 h-64 rounded-full bg-blue-500 blur-3xl"></div>
+      </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 py-20 md:py-32 flex flex-col items-center text-center">
+        <div className="inline-block px-4 py-1 bg-orange-500/20 border border-orange-500/50 rounded-full text-orange-400 text-sm font-semibold mb-6 animate-pulse">
+          Registrasi KalceRia Run 2026 Resmi Dibuka!
+        </div>
+        <h1 className="text-4xl md:text-7xl font-black text-white tracking-tighter mb-6 leading-tight">
+          LARI. CERIA.<br/>
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-500 uppercase italic">
+            {eventDetails.name}
+          </span>
+        </h1>
+        <p className="mt-4 max-w-2xl text-xl text-slate-300 mb-10">
+          Tunjukkan semangatmu di lintasan Mojosari. Daftarkan diri Anda sekarang dan jadilah bagian dari sejarah!
+        </p>
+        <div className="flex flex-col sm:flex-row gap-4">
+          <button onClick={() => setCurrentPage('register')} className="px-10 py-5 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-full shadow-2xl transition transform hover:scale-105 flex items-center gap-2 text-lg">
+            Daftar Sekarang <ChevronRight size={20} />
+          </button>
+          <button onClick={() => setCurrentPage('ai-coach')} className="px-10 py-5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-full backdrop-blur-md border border-white/20 transition flex items-center gap-2 text-lg">
+             <Sparkles size={20} className="text-yellow-400" /> AI Training
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const Categories = () => (
+    <section className="py-24 bg-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-4">
+            <div>
+                <h2 className="text-4xl font-black text-slate-900 uppercase">Kategori Lomba</h2>
+                <div className="h-2 w-24 bg-orange-500 mt-2"></div>
+            </div>
+            <p className="text-slate-600 max-w-md">Pilih tantangan yang sesuai dengan tingkat kebugaran Anda.</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {eventDetails.categories.map((cat) => (
+            <div key={cat.id} className="group relative bg-slate-50 rounded-3xl p-8 border border-slate-100 hover:border-orange-500 transition-all duration-300">
+              <div className={`${cat.color} w-16 h-16 rounded-2xl flex items-center justify-center text-white mb-6 shadow-lg transform group-hover:rotate-12 transition`}>
+                <Activity size={32} />
+              </div>
+              <h3 className="text-3xl font-bold mb-2">{cat.name}</h3>
+              <p className="text-slate-600 mb-6">{cat.desc}</p>
+              <div className="text-3xl font-black text-slate-900 mb-8">{formatPrice(cat.price)}</div>
+              <ul className="space-y-3 mb-10">
+                  <li className="flex items-center gap-3 text-slate-700 font-medium"><CheckCircle size={20} className="text-orange-500"/> Jersey & Medali Finisher</li>
+                  <li className="flex items-center gap-3 text-slate-700 font-medium"><CheckCircle size={20} className="text-orange-500"/> Asuransi Peserta</li>
+                  <li className="flex items-center gap-3 text-slate-700 font-medium"><CheckCircle size={20} className="text-orange-500"/> Refreshment & BIB</li>
+              </ul>
+              <button onClick={() => {setFormData({...formData, category: cat.id}); setCurrentPage('register');}} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold group-hover:bg-orange-600 transition">
+                Pilih Kategori Ini
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+
+  const SuccessPage = () => (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="bg-white p-12 rounded-3xl shadow-2xl max-w-xl w-full text-center">
+        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle size={40} className="text-green-600" />
+        </div>
+        <h2 className="text-3xl font-bold text-slate-900 mb-4">Pendaftaran Terkirim!</h2>
+        <p className="text-slate-600 mb-8">
+            Halo <strong>{formData.fullName}</strong>, data Anda telah kami terima. Silakan cek email <strong>{formData.email}</strong> untuk langkah pembayaran selanjutnya.
+        </p>
+        <div className="bg-slate-50 p-6 rounded-2xl text-left border border-slate-100 mb-8">
+            <div className="flex justify-between mb-2"><span>Kategori</span><span className="font-bold">{formData.category.toUpperCase()}</span></div>
+            <div className="flex justify-between mb-2"><span>Nama BIB</span><span className="font-bold">{formData.namaBIB}</span></div>
+            <div className="flex justify-between border-t mt-4 pt-4 font-bold text-lg text-orange-600">
+                <span>Total</span>
+                <span>{formatPrice(eventDetails.categories.find(c => c.id === formData.category)?.price || 0)}</span>
+            </div>
+        </div>
+        <button onClick={() => setCurrentPage('home')} className="w-full py-4 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition">
+            Kembali ke Beranda
+        </button>
+      </div>
+    </div>
+  );
+
+  const Footer = () => (
+    <footer className="bg-slate-900 text-white pt-20 pb-10 border-t border-slate-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
+            <div className="md:col-span-2">
+                <div className="font-bold text-3xl tracking-wider mb-6">
+                    <span className="text-orange-500">KALCERIA</span>RUN
+                </div>
+                <p className="text-slate-400 max-w-sm leading-relaxed">
+                    Membangun gaya hidup sehat melalui komunitas lari yang inklusif dan penuh kegembiraan. Sampai jumpa di garis start!
+                </p>
+            </div>
+            <div>
+                <h4 className="font-bold text-lg mb-6 uppercase tracking-widest text-slate-500">Menu</h4>
+                <ul className="space-y-3 text-slate-300">
+                    <li><button onClick={() => setCurrentPage('home')} className="hover:text-orange-400">Beranda</button></li>
+                    <li><button onClick={() => setCurrentPage('ai-coach')} className="hover:text-orange-400">AI Coach</button></li>
+                    <li><button onClick={() => setCurrentPage('register')} className="hover:text-orange-400">Daftar</button></li>
+                </ul>
+            </div>
+            <div>
+                <h4 className="font-bold text-lg mb-6 uppercase tracking-widest text-slate-500">Kontak</h4>
+                <div className="flex space-x-4">
+                    <a href="#" className="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center hover:bg-orange-500 transition"><Instagram size={20}/></a>
+                    <a href="#" className="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center hover:bg-orange-500 transition"><Facebook size={20}/></a>
+                </div>
+            </div>
+        </div>
+        <div className="border-t border-slate-800 pt-8 text-center text-slate-600 text-sm italic">
+            &copy; 2026 KalceRia Run. Dibuat untuk komunitas.
+        </div>
+      </div>
+    </footer>
+  );
+
+  const AICoachPage = () => (
+    <div className="min-h-screen bg-slate-50 py-12 px-4 flex flex-col items-center">
+        <div className="max-w-3xl w-full bg-white rounded-3xl shadow-2xl p-8 border border-slate-200">
+            <h2 className="text-3xl font-black text-slate-900 mb-2 flex items-center gap-2">
+                <Sparkles className="text-yellow-500" /> AI TRAINING ASSISTANT
+            </h2>
+            <p className="text-slate-600 mb-8 font-medium">Buat rencana latihan lari pintarmu hari ini.</p>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Target Jarak</label>
+                    <select className="w-full p-3 border border-slate-300 rounded-xl bg-slate-50 outline-none" value={coachData.targetDistance} onChange={(e) => setCoachData({...coachData, targetDistance: e.target.value})}>
+                        <option value="5k">5K Fun Run</option>
+                        <option value="10k">10K Race</option>
+                    </select>
+                </div>
+                <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Level Anda</label>
+                    <select className="w-full p-3 border border-slate-300 rounded-xl bg-slate-50 outline-none" value={coachData.level} onChange={(e) => setCoachData({...coachData, level: e.target.value})}>
+                        <option value="Pemula">Pemula</option>
+                        <option value="Menengah">Menengah</option>
+                        <option value="Pro">Pro</option>
+                    </select>
+                </div>
+            </div>
+
+            <button onClick={generateTrainingPlan} disabled={isGenerating} className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-lg shadow-xl transition disabled:opacity-50">
+                {isGenerating ? "MENGHITUNG STRATEGI..." : "GENERATE RENCANA LATIHAN"}
+            </button>
+
+            {generatedPlan && (
+                <div className="mt-8 p-6 bg-slate-50 rounded-2xl border-l-8 border-indigo-600 animate-in fade-in slide-in-from-top-4">
+                    <h4 className="font-black text-xl mb-4 text-indigo-700">RENCANA LATIHAN ANDA:</h4>
+                    <div className="prose prose-slate max-w-none whitespace-pre-line text-slate-800 leading-relaxed font-medium">
+                        {generatedPlan}
+                    </div>
+                </div>
+            )}
+            {aiError && <p className="mt-4 text-red-500 font-bold">{aiError}</p>}
+        </div>
+    </div>
+  );
+
+  return (
+    <div className="font-sans text-slate-900 antialiased min-h-screen flex flex-col selection:bg-orange-200">
+      <Navbar />
+      <main className="flex-grow">
+        {currentPage === 'home' && <><Hero /><Categories /></>}
+        {currentPage === 'ai-coach' && <AICoachPage />}
+        {currentPage === 'register' && <RegistrationForm />}
+        {currentPage === 'success' && <SuccessPage />}
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default App;
